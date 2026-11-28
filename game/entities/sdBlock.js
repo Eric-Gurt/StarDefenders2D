@@ -190,7 +190,7 @@ class sdBlock extends sdEntity
 		
 		sdBlock.natural_blocks_total = 0; // Inaccurate in open-world case
 		
-		sdBlock.as_class_list = [ 'sdBlock' ];
+		sdBlock.vision_block_class_list = [ 'sdBlock', 'sdDoor' ];
 		
 		sdWorld.entity_classes[ this.name ] = this; // Register for object spawn
 	}

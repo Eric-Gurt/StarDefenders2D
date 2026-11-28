@@ -18,6 +18,7 @@ import sdBaseShieldingUnit from './sdBaseShieldingUnit.js';
 import sdBlock from './sdBlock.js';
 import sdJunk from './sdJunk.js';
 
+
 import sdRenderer from '../client/sdRenderer.js';
 
 
@@ -1042,7 +1043,7 @@ class sdCable extends sdEntity
 			{ x: this.p.x + this.d[ 0 ], y: this.p.y + this.d[ 1 ] },
 			{ x: this.c.x + this.d[ 2 ], y: this.c.y + this.d[ 3 ] } ); // Parks the nearest point in sdWorld.reusable_closest_point
 
-		return sdWorld.CheckLineOfSight( cx, cy, sdWorld.reusable_closest_point.x, sdWorld.reusable_closest_point.y, null, null, sdBlock.as_class_list );
+		return sdWorld.CheckLineOfSight( cx, cy, sdWorld.reusable_closest_point.x, sdWorld.reusable_closest_point.y, null, null, sdBlock.vision_block_class_list );
 	}
 
 	DrawBG( ctx, attached )
