@@ -298,7 +298,9 @@ class sdCommandCentre extends sdEntity
 								aerial_radius: 128
 							});
 							*/
-							sdPresetEditor.SpawnPresetInWorld( 'large_beam_projector', { max_distance: 4000, near_entity: this, iterations: 1000 } );
+							sdPresetEditor.SpawnPresetInWorld( 'large_beam_projector', { max_distance: 4000, near_entity: this, iterations: 1000, min_air_height: -200 } );
+							// min_air_height parameter defines it needs to have enough clear path to the sky so it can progress.
+							// force ground so it doesn't spawn like a skybase.
 							// Limited iteration counter since we have only 10 seconds to check, and distance has to remain close to the CC
 							this._event_spawn_timer -= 31; // Sets it below 30 since it spawns preset, check 10 seconds later if spawn is successful
 						}

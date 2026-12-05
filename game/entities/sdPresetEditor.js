@@ -533,6 +533,7 @@ class sdPresetEditor extends sdEntity
 		// Options for max allowed distance near some specific entity, like command centres
 		let max_distance = options.max_distance || Infinity;
 		let near_entity = options.near_entity || null;
+		let min_air_height = options.min_air_height || 0; // Make sure it's negative value if you want clearer path towards sky.
 		
 		if ( max_distance !== Infinity && !near_entity )
 		{
@@ -787,6 +788,16 @@ class sdPresetEditor extends sdEntity
 				if ( sdWorld.Dist2D( new_relative_x, new_relative_y, near_entity.x, near_entity.y ) > max_distance )
 				return;
 			}
+			
+			if ( min_air_height > 0 ) // Minimum "free height", aka nothing is placed above preset itself
+			{
+				// Used in large dark matter beam projector, since it needs clear visibility to the sky to progress.
+				// Checks preset edges and middle of it's width.
+				if ( !sdWorld.CheckLineOfSight( new_relative_x, new_relative_y, new_relative_x, new_relative_y + min_air_height ) ||
+					!sdWorld.CheckLineOfSight( new_relative_x + preset_data.width / 2, new_relative_y, new_relative_x + preset_data.width / 2, new_relative_y + min_air_height ) || 
+					!sdWorld.CheckLineOfSight( new_relative_x + preset_data.width, new_relative_y, new_relative_x + preset_data.width, new_relative_y + min_air_height ) ) // Check it
+				return;
+			}
 				
 			
 			// Keep away from deep sleep areas
@@ -888,22 +899,11 @@ class sdPresetEditor extends sdEntity
 			//for ( let c = 0; c < 50 && tr > 0 && t2 - t < 5; c++, tr-- )
 			for ( ; tr > 0 && t2 - t < 4; tr-- )
 			{
-				let e = sdEntity.GetRandomEntity();
-				
+				let e;
 				if ( options.force_ground )
-				{
-					if ( e )
-					{
-						if ( !e.is( sdBlock ) )
-						e = null;
-						else
-						if ( ! e.DoesRegenerate() || !e._natural ) // Natural blocks only
-						e = null;
-						//else
-						//if ( options.debug )
-						//console.log('Step: ' + tr + ' - block found');
-					}
-				}
+				e = sdEntity.GetRandomBlockEntity( true ); // Attempt to grab natural block
+				else
+				e = sdEntity.GetRandomEntity(); // Any other will do
 				
 				if ( e )
 				{

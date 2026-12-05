@@ -317,6 +317,38 @@ class sdEntity
 		return null;
 	}
 	
+	static GetRandomBlockEntity( natural = true )
+	{
+		// More like an attempt to get a random block. Used in sdPresetEditor.
+		let tr = 10;
+		do
+		{
+			if ( sdEntity.entities.length > 0 )
+			{
+				let e = sdEntity.entities[ Math.floor( Math.random() * sdEntity.entities.length ) ];
+				
+				if ( !e._is_being_removed )
+				{
+					if ( e.is( sdBlock ) )
+					{
+						if ( !natural )
+						return e;
+						else
+						if ( e.DoesRegenerate() && e._natural ) // Natural blocks only
+						return e;
+					}
+				}
+			}
+			else
+			tr = 0;	
+			
+			
+			tr--;
+		} while( tr > 0 );
+	
+		return null;
+	}
+	
 	static GetRandomEntity()
 	{
 		if ( sdEntity.entities.length > 0 )
