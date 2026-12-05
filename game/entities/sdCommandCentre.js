@@ -12,6 +12,7 @@ import sdBaseShieldingUnit from './sdBaseShieldingUnit.js';
 import sdBeamProjector from './sdBeamProjector.js';
 
 import sdWeather from './sdWeather.js';
+import sdPresetEditor from './sdPresetEditor.js';
 
 import sdRenderer from '../client/sdRenderer.js';
 
@@ -256,7 +257,7 @@ class sdCommandCentre extends sdEntity
 		{
 			if ( this._disk_value !== -1 )	// Disk inserted?
 			{
-				if ( this._event_spawn_timer < 0 )
+				if ( this._event_spawn_timer < 0 && this._event_spawn_timer > -30 ) // 0 to -30 are allocated for "acknowledged" message
 				{
 					// Acknowledgement message
 					this._event_spawn_timer = Math.max( -30, this._event_spawn_timer - ( GSPEED * ( 0.1 + 0.5 * Math.random() ) ) )
@@ -284,20 +285,77 @@ class sdCommandCentre extends sdEntity
 						this._disk_value = 1 + Math.floor( ( Math.random() * 0 ) ); // Select random available event
 						if ( this._disk_value === 1 && sdBeamProjector.big_projector_counter < 1 ) // Large dark matter beam projector
 						{
-							sdWeather.SimpleSpawner({
-							count: [ 1, 1 ],
-							class: sdBeamProjector,
-							params: { type: sdBeamProjector.TYPE_LARGE_PROJECTOR }, // Spawn the big version
-							store_ents: event_ent,
-							near_entity: this,
-							group_radius: 3000,
-							min_air_height: -400, // Minimum free space above entity placement location
-							aerial: true,
-							aerial_radius: 128
-						});
+							/*
+								sdWeather.SimpleSpawner({
+								count: [ 1, 1 ],
+								class: sdBeamProjector,
+								params: { type: sdBeamProjector.TYPE_LARGE_PROJECTOR }, // Spawn the big version
+								store_ents: event_ent,
+								near_entity: this,
+								group_radius: 3000,
+								min_air_height: -400, // Minimum free space above entity placement location
+								aerial: true,
+								aerial_radius: 128
+							});
+							*/
+							sdPresetEditor.SpawnPresetInWorld( 'large_beam_projector', { max_distance: 4000, near_entity: this, iterations: 1000 } );
+							// Limited iteration counter since we have only 10 seconds to check, and distance has to remain close to the CC
+							this._event_spawn_timer -= 31; // Sets it below 30 since it spawns preset, check 10 seconds later if spawn is successful
 						}
+
+						if ( this._event_spawn_timer === 0 ) // Not a preset spawn? (and is a SimpleSpawner thing instead?)
+						{
+							if ( event_ent.length > 0 ) // Successful spawn?
+							{
+								let	potential_dialogue;
+								potential_dialogue = sdWorld.AnyOf( [ 
+								'MO-TU-'+ ~~( 1 + Math.random() * 98 ) + ' to CC-' + this.nickname +'. Operation authorized, get to it.',
+								'MO-TU-'+ ~~( 1 + Math.random() * 98 ) + ' to CC-' + this.nickname +'. Perimeters set, location marked. Good luck.',
+								'MO-TU-'+ ~~( 1 + Math.random() * 98 ) + ' to CC-' + this.nickname +'. Location and objectives established. We\'re counting on you.'
+									] );
+									
+								this.Say( potential_dialogue );
+							}
+							else
+							{
+								let	potential_dialogue;
+								potential_dialogue = sdWorld.AnyOf( [ 
+								'MO-TU-'+ ~~( 1 + Math.random() * 98 ) + ' to CC-' + this.nickname +'. Unable to authorize at the moment. Try again.',
+								'MO-TU-'+ ~~( 1 + Math.random() * 98 ) + ' to CC-' + this.nickname +'. Failed to establish perimeters. Attempt again shortly.',
+								'MO-TU-'+ ~~( 1 + Math.random() * 98 ) + ' to CC-' + this.nickname +'. Authorization failed, please try again.'
+									] );
+									
+								this.Say( potential_dialogue );
+								
+								
+								// Refund the disk
+								let disk = new sdGun({ x:this.x, y:this.y + this._hitbox_y1 - 3, class:sdGun.CLASS_CC_DISK });
+								
+								if ( disk.extra ) // Might not be needed anymore - keep it just in case to prevent crashes
+								disk.extra[ 0 ] = this._disk_value;
+
+								sdEntity.AddEntityToEntitiesArray( disk );
+								
+								sdSound.PlaySound({ name:'reload3', x:this.x, y:this.y, volume:0.25, pitch:5 });
+							}
+							this._reject_disk_until = sdWorld.time + 10000;
+							this._disk_value = -1;
+							this._event_spawn_timer = -1;
+							this._update_version++;
+						}
+					}
+				}
+				if ( this._event_spawn_timer < -30 ) // Spawn checks for preset editor stuff
+				{
+					this._event_spawn_timer = Math.max( -330, this._event_spawn_timer - GSPEED ) // Go for -330, so 10 seconds
+					if ( this._event_spawn_timer === -330 )
+					{
+						// For presets, unforutnuately we have to check manually per event type.
+						let spawned_event = false;
+						if ( this._disk_value === 1 && sdBeamProjector.big_projector_counter > 0 ) // 1 large beam projector allowed per map, so this confirms the spawn
+						spawned_event = true;
 						
-						if ( event_ent.length > 0 ) // Successful spawn?
+						if ( spawned_event )
 						{
 							let	potential_dialogue;
 							potential_dialogue = sdWorld.AnyOf( [ 

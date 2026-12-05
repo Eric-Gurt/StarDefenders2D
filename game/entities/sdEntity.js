@@ -5463,6 +5463,10 @@ class sdEntity
 			connected_ents[ i ].SetHiberState( sdEntity.HIBERSTATE_ACTIVE );
 		}
 	}
+	IsTeleportable()
+	{
+		return true;
+	}
 	onLiquidChanged( by=null ) // Something like sdRescueTeleport will leave hiberstate if this happens
 	{
 	}

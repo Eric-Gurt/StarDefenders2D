@@ -740,6 +740,7 @@ class sdShop
 				sdShop.options.push({ _class: 'sdEnemyMech', _category:'Development tests' });
 				sdShop.options.push({ _class: 'sdSetrDestroyer', _category:'Development tests' });
 				sdShop.options.push({ _class: 'sdCouncilIncinerator', _category:'Development tests' });
+				sdShop.options.push({ _class: 'sdCouncilIncinerator', type: 1, _category:'Development tests' });
 				sdShop.options.push({ _class: 'sdStalker', _category:'Development tests' });
 				sdShop.options.push({ _class: 'sdCouncilNullifier', _category:'Development tests' });
 				sdShop.options.push({ _class: 'sdStealer', _category:'Development tests' });

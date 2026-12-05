@@ -529,6 +529,17 @@ class sdPresetEditor extends sdEntity
 			throw new Error( 'Preset was not found: ' + preset_name );
 		}
 		
+				
+		// Options for max allowed distance near some specific entity, like command centres
+		let max_distance = options.max_distance || Infinity;
+		let near_entity = options.near_entity || null;
+		
+		if ( max_distance !== Infinity && !near_entity )
+		{
+			throw new Error( 'Max distance value must have an entity assigned (near_entity) to check distance from' );
+			return;
+		}
+		
 		sdPresetEditor.active_async_preset_spawn_tasks++;
 		
 		if ( sdPresetEditor.active_async_preset_spawn_tasks > 10 )
@@ -769,6 +780,13 @@ class sdPresetEditor extends sdEntity
 					}
 				}
 			}
+			
+			// Check if it doesn't cross max distance
+			if ( max_distance !== Infinity && near_entity )
+			{
+				if ( sdWorld.Dist2D( new_relative_x, new_relative_y, near_entity.x, near_entity.y ) > max_distance )
+				return;
+			}
 				
 			
 			// Keep away from deep sleep areas
@@ -860,7 +878,7 @@ class sdPresetEditor extends sdEntity
 			}
 		};
 		
-		let tr = 10000;
+		let tr = options.iterations || 10000;
 		
 		const Iteration = ()=>
 		{

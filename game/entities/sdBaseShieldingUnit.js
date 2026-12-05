@@ -98,6 +98,39 @@ class sdBaseShieldingUnit extends sdEntity
 		return !this.enabled;
 	}
 	
+	GetSubscribedPlayers(){
+		 // Returns players which are subscribed to com node(s) connected with the BSU(s) in the network
+		let com_nodes = this.FindObjectsInACableNetwork( null, sdCom );
+		let players = [];
+		for ( let i = 0; i < com_nodes.length; i++ )
+		{
+			if ( com_nodes[ i ].subscribers.indexOf( 'sdCharacter' ) !== -1 ) // All players subbed?
+			return [ 'sdCharacter' ];
+			
+			if ( com_nodes[ i ].subscribers.indexOf( '*' ) !== -1 ) // Everything subscribed?
+			return [ '*' ];
+			
+			for ( var j = 0; j < com_nodes[ i ].subscribers.length; j++ )
+			{
+				let net_id_or_biometry = com_nodes[ i ].subscribers[ j ];
+				if ( typeof net_id_or_biometry === 'number' )
+				{
+					for ( let k = 0; k < sdCharacter.characters.length; k++ )
+					if ( sdCharacter.characters[ k ].biometry === net_id_or_biometry )
+					{
+						if ( players.indexOf( sdCharacter.characters[ k ] ) === -1 ) // Not a part of player array?
+						players.push( sdCharacter.characters[ k ] ); // Add the player
+					}
+				}
+			}
+		}
+		
+		if ( com_nodes.length === 0 ) // No nodes at all?
+		return null;
+		
+		return players;
+	}
+	
 	//get is_static() // Static world objects like walls, creation and destruction events are handled manually. Do this._update_version++ to update these
 	//{ return true; }
 

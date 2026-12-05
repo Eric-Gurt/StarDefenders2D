@@ -607,12 +607,12 @@ class sdCom extends sdEntity
 			else
 			if ( command_name === 'HACKING' )
 			{
-				if ( !sdWorld.server_config.base_degradation )
+				if ( !sdWorld.server_config.base_degradation || sdWorld.server_config.com_node_hack_success_rate <= 0 )
 				{
 					executer_character.Say( sdWorld.GetAny([
 						'Hacking is illegal, ez',
 						'I know nothing about hacking. It is almost like this planet made me forget it was even possible to do in first place',
-						'Let\'s challenge them with pong isntead'
+						'Let\'s challenge them with pong instead'
 					]));
 				}
 				else

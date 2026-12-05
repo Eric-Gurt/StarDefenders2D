@@ -15,6 +15,7 @@ import sdCube from './sdCube.js';
 import sdDrone from './sdDrone.js';
 import sdJunk from './sdJunk.js';
 import sdEnemyMech from './sdEnemyMech.js';
+import sdTurret from './sdTurret.js';
 import sdBaseShieldingUnit from './sdBaseShieldingUnit.js';
 import sdStatusEffect from './sdStatusEffect.js';
 
@@ -39,14 +40,17 @@ class sdCouncilIncinerator extends sdEntity
 		
 		sdCouncilIncinerator.incinerate_attack_range = 164;
 		
+		sdCouncilIncinerator.TYPE_INCINERATOR = 0;
+		sdCouncilIncinerator.TYPE_PLASMA = 1; // Smaller version which fires burning plasma.
+		
 		sdCouncilIncinerator.reusable_vision_blocking_entities_array = [ this.name ];
 	
 		sdWorld.entity_classes[ this.name ] = this; // Register for object spawn
 	}
-	get hitbox_x1() { return -23; }
-	get hitbox_x2() { return 23; }
-	get hitbox_y1() { return -23; }
-	get hitbox_y2() { return 23; }
+	get hitbox_x1() { return this.type === sdCouncilIncinerator.TYPE_PLASMA ? -13 : -23; }
+	get hitbox_x2() { return this.type === sdCouncilIncinerator.TYPE_PLASMA ? 13 : 23; }
+	get hitbox_y1() { return this.type === sdCouncilIncinerator.TYPE_PLASMA ? -13 : -23; }
+	get hitbox_y2() { return this.type === sdCouncilIncinerator.TYPE_PLASMA ? 13 : 23; }
 	
 	get hard_collision() // For world geometry where players can walk
 	{ return true; }
@@ -60,7 +64,9 @@ class sdCouncilIncinerator extends sdEntity
 		
 		this._regen_timeout = 0;
 		
-		this._hmax = 14000;
+		this.type = params.type || sdCouncilIncinerator.TYPE_INCINERATOR;
+		
+		this._hmax = this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? 14000 : 4000;
 		this.hea = this._hmax;
 
 		this._ai_team = 3;
@@ -110,6 +116,7 @@ class sdCouncilIncinerator extends sdEntity
 		
 		this._last_damage = 0; // Sound flood prevention
 		
+		if ( this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		sdCouncilIncinerator.incinerator_counter++;
 		
 		
@@ -292,7 +299,7 @@ class sdCouncilIncinerator extends sdEntity
 	}
 	GetHitDamageMultiplier( x, y )
 	{
-		if ( this.hea > 0 )
+		if ( this.hea > 0 && this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		{
 			var an = this.tilt / 100;
 			let di_to_head = sdWorld.Dist2D( x, y, this.x + Math.cos( an ) * this._hitbox_x2, this.y + Math.sin( an ) * this.hitbox_x2 );
@@ -456,8 +463,11 @@ class sdCouncilIncinerator extends sdEntity
 				{
 					let r = Math.random();
 					let shards = 2 + Math.round( Math.random() * 3 );
+					
+					if ( this.type === sdCouncilIncinerator.TYPE_PLASMA )
+					shards -= 2; // 0-3 shards
 			
-					if ( r < 0.1 ) // 10% chance
+					if ( r < 0.1 && this.type === sdCouncilIncinerator.TYPE_INCINERATOR ) // 10% chance
 					{
 						let x = this.x;
 						let y = this.y;
@@ -484,7 +494,7 @@ class sdCouncilIncinerator extends sdEntity
 						}, 500 );
 					}
 					r = Math.random(); // Reroll RNG
-					if ( r < 0.03 ) // 3% chance to drop Exalted core
+					if ( ( r < 0.03 && this.type === sdCouncilIncinerator.TYPE_INCINERATOR ) || ( r < 0.006 && this.type === sdCouncilIncinerator.TYPE_PLASMA ) ) // 3% chance to drop Exalted core, 0.6% if plasma/Liquidator
 					{
 						let x = this.x;
 						let y = this.y;
@@ -573,7 +583,7 @@ class sdCouncilIncinerator extends sdEntity
 								{
 									// Apply "EMP" like effect which disables vehicle over time, rather than instantly
 									{
-										target_ent.driver_of.disabled_timeout += 100;
+										target_ent.driver_of.disabled_timeout += this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? 100 : 20;
 										sdCrystal.ZapLine( this.x, this.y, target_ent.driver_of.x, target_ent.driver_of.y, '#FFFFFF' );
 										disabled_ent = true;
 									}
@@ -582,24 +592,24 @@ class sdCouncilIncinerator extends sdEntity
 								{
 									// Apply "EMP" like effect which disables vehicle over time, rather than instantly
 									{
-										target_ent.disabled_timeout += 100;
+										target_ent.disabled_timeout += this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? 100 : 20;
 										sdCrystal.ZapLine( this.x, this.y, target_ent.x, target_ent.y, '#FFFFFF' );
 										disabled_ent = true;
 									}
 								}
 							}
-							if ( target_ent.GetClass() === 'sdTurret' ) // Turret?
+							if ( target_ent.is( sdTurret ) ) // Turret?
 							{
 								// Should probably disable in AOE radius these.
 								let nears = sdWorld.GetAnythingNear( target_ent.x, target_ent.y, 96 );
 								for ( let i = 0; i < nears.length; i++ )
 								{
 									let ent = nears[ i ];
-									if ( ent.GetClass() === 'sdTurret' )
+									if ( ent.is( sdTurret ) )
 									if ( !ent.disabled )
 									{
 										ent.disabled = true;
-										ent._disabled_timeout = 30 * 60; // 1 minute
+										ent._disabled_timeout = this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? 30 * 60 * 5 : 30 * 60; // 5 minutes if incinerator, 1 if liquidator
 										sdCrystal.ZapLine( this.x, this.y, ent.x, ent.y, '#FFFFFF' );
 										disabled_ent = true;
 									}
@@ -618,7 +628,7 @@ class sdCouncilIncinerator extends sdEntity
 				else
 				if ( this._current_minions_count < 3 )
 				if ( this._max_drone_spawns > 0 )
-				if ( this.hea < this._hmax / 2 )
+				if ( this.hea < this._hmax / 2 && this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 				{	
 					this._next_drone_spawn = 450 + ( Math.random() * 150 ); // 15 - 20 seconds
 					this._max_drone_spawns--;
@@ -838,19 +848,22 @@ class sdCouncilIncinerator extends sdEntity
 					this._incinerate_attack_timer = 30 * 30; // 30 seconds
 				}
 
-				if ( this._follow_target && this.CanAttackEnt( this._follow_target ) && ( this._follow_target.hea || this._follow_target._hea || 0 ) > 0 &&
-					 ( this._follow_target.IsPlayerClass() || ( this._follow_target.hmax || this._follow_target._hmax || 0 ) >= this._hmax / 10 ) )
-				this._incinerate_attack_timer -= GSPEED;
-			
-				if ( this.incinerator_attack_anim > 0 )
+				if ( this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 				{
-					this.incinerator_attack_anim = Math.max( 0, this.incinerator_attack_anim - GSPEED );
-					if ( this.incinerator_attack_anim <= 30 && ( ( Math.round( this.incinerator_attack_anim % 10 ) === 1 ) ) ) // Should happen 3 times, at 21, 11 and 1
-					this.IncinerationAttack();
+					if ( this._follow_target && this.CanAttackEnt( this._follow_target ) && ( this._follow_target.hea || this._follow_target._hea || 0 ) > 0 &&
+						 ( this._follow_target.IsPlayerClass() || ( this._follow_target.hmax || this._follow_target._hmax || 0 ) >= this._hmax / 10 ) )
+					this._incinerate_attack_timer -= GSPEED;
+				
+					if ( this.incinerator_attack_anim > 0 )
+					{
+						this.incinerator_attack_anim = Math.max( 0, this.incinerator_attack_anim - GSPEED );
+						if ( this.incinerator_attack_anim <= 30 && ( ( Math.round( this.incinerator_attack_anim % 10 ) === 1 ) ) ) // Should happen 3 times, at 21, 11 and 1
+						this.IncinerationAttack();
+					}
+					else
+					if ( this.incinerator_attack_anim > 0 )
+					this.incinerator_attack_anim -= GSPEED;
 				}
-				else
-				if ( this.incinerator_attack_anim > 0 )
-				this.incinerator_attack_anim -= GSPEED;
 			
 				// Move around
 				// This overrides previous movement code, preventing it from approaching targets to use its close-range attack
@@ -881,7 +894,7 @@ class sdCouncilIncinerator extends sdEntity
 				this.tilt -= Math.PI * 2 * 100;
 				if ( this._attack_timer <= 0 && this._incinerate_attack_timer > 0 && this.incinerator_attack_anim <= 0 )
 				{
-					this._attack_timer = 3;
+					this._attack_timer = this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? 3 : 8;
 
 				
 
@@ -890,6 +903,16 @@ class sdCouncilIncinerator extends sdEntity
 					let targets = sdEnemyMech.BossLikeTargetScan( this, sdCouncilIncinerator.attack_range, sdCouncilIncinerator.reusable_vision_blocking_entities_array, sdEnemyMech.reusable_vision_block_ignored_entities_array );
 
 					sdWorld.shuffleArray( targets );
+					
+					
+					for ( let i = 0; i < targets.length; i++ )
+					{
+						if ( targets[ i ].is( sdTurret ) && this._follow_target !== targets[ i ] )
+						{
+							if ( targets[ i ].disabled )
+								targets.splice( i, 1 ); // Remove disabled turret from array
+						}
+					}
 					
 					let shots = ( this._left_attack_timer <= 0 ) + ( this._right_attack_timer <= 0 );
 
@@ -906,21 +929,33 @@ class sdCouncilIncinerator extends sdEntity
 
 						let offset = ( this._left_attack_timer <= 0 ) ? -20 : 20;
 
-						let times = ( this._incinerate_attack_timer > 30 * 5 && Math.random() < 0.1 ) ? 10 : 1;
+						let times = ( this._incinerate_attack_timer > 30 * 5 && Math.random() < 0.1 ) ? ( this.type === sdCouncilIncinerator.TYPE_PLASMA ? 4 : 10 ) : 1;
+						
+						if ( this.type === sdCouncilIncinerator.TYPE_PLASMA && this.hea > this._hmax * 0.5 )
+						times = 1;
+					
+						let xx = targets[ i ].GetCenterX();
+						let yy = targets[ i ].GetCenterY();
 
 						if ( offset < 0 )
 						{
 							this._left_attack_timer = ( times > 1 ) ? 30 * 4 : 10;
 							this.left_attack_anim = this._left_attack_timer;
+							
+							let dtx = xx - this.x;
+							let dty = yy - this.y;
+							this.left_attack_an = ( Math.atan2( dty, dtx ) ) * 1000;
 						}
 						else
 						{
 							this._right_attack_timer = ( times > 1 ) ? 30 * 4 : 10;
 							this.right_attack_anim = this._right_attack_timer;
+							
+							let dtx = xx - this.x;
+							let dty = yy - this.y;
+							this.right_attack_an = ( Math.atan2( dty, dtx ) ) * 1000;
 						}
 
-						let xx = targets[ i ].GetCenterX();
-						let yy = targets[ i ].GetCenterY();
 
 						if ( sdWorld.CheckLineOfSight( this.x + offset, this.y, xx, yy, sdCouncilIncinerator.reusable_vision_blocking_entities_array, sdEnemyMech.reusable_vision_block_ignored_entities_array ) ) // Can attack from left side?
 						{
@@ -946,9 +981,31 @@ class sdCouncilIncinerator extends sdEntity
 
 									bullet_obj.sx *= 24;
 									bullet_obj.sy *= 24;
-							
-
+									
 									bullet_obj._damage = 30;
+							
+									if ( this.type === sdCouncilIncinerator.TYPE_PLASMA )
+									{
+										bullet_obj.model = 'ball';
+										bullet_obj.explosion_radius = 5;
+										bullet_obj._no_explosion_smoke = true;
+										bullet_obj._damage = 14;
+										bullet_obj.sx /= 1.375;
+										bullet_obj.sy /= 1.375;
+										sdSound.PlaySound({ name:'gun_spark', x:this.x, y:this.y, volume:0.5, pitch: 1.5 });
+										
+										if ( offset < 0 )
+										{
+											this.left_attack_anim = 10;
+											this.left_attack_an = an * 1000;
+										}
+										else
+										{
+											this.right_attack_anim = 10;
+											this.right_attack_an = an * 1000;
+										}
+									}
+
 									bullet_obj.color = 'ffff00';
 
 									sdEntity.AddEntityToEntitiesArray( bullet_obj );
@@ -1027,12 +1084,14 @@ class sdCouncilIncinerator extends sdEntity
 	
 	static IsTargetFriendly( ent ) // It targets players and turrets regardless
 	{
-	
 		return false;
 	}
 	
 	get title()
 	{
+		if ( this.type === sdCouncilIncinerator.TYPE_PLASMA )
+		return 'Council Liquidator';
+	
 		return 'Council Incinerator';
 	}
 	
@@ -1047,10 +1106,11 @@ class sdCouncilIncinerator extends sdEntity
 	{
 	
 		let xx = this.hea > 0 ? 4 : 6;
+		let yy = this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? 0 : 1;
 		ctx.rotate( this.tilt / 100 );
-		ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, xx * 48, 0, 48, 48, - 24, - 24, 48, 48);
+		ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, xx * 48, yy * 48, 48, 48, - 24, - 24, 48, 48);
 		
-		if ( this.hea > 0 )
+		if ( this.hea > 0 && this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		{
 			ctx.blend_mode = THREE.AdditiveBlending;
 			ctx.globalAlpha = Math.sin( ( sdWorld.time % 1000 ) / 1000 * Math.PI );
@@ -1063,9 +1123,9 @@ class sdCouncilIncinerator extends sdEntity
 		
 		ctx.rotate( - this.tilt / 100 );
 		xx = this.hea > 0 ? 0 : 5;
-		ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, xx * 48, 0, 48, 48, - 24, - 24, 48, 48 );
+		ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, xx * 48, yy * 48, 48, 48, - 24, - 24, 48, 48 );
 		
-		if ( this.hea > 0 )
+		if ( this.hea > 0 && this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		{
 			if ( this.left_attack_anim > 0 )
 			{
@@ -1098,6 +1158,56 @@ class sdCouncilIncinerator extends sdEntity
 				ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, xx * 48, 0, 48, 48, - 24, - 24, 48, 48 );
 			}
 		}
+		if ( this.hea > 0 && this.type === sdCouncilIncinerator.TYPE_PLASMA )
+		{
+			// Left and right plasma guns
+			// Left
+			if ( !sdWorld.draw_methods_output_ptr ) // Exclude this part from lost appearance
+			{
+				ctx.save();
+				//ctx.scale( 1, 1 );
+				ctx.translate( -10, 0 );
+				ctx.rotate( this.left_attack_an / 1000 );
+				xx = this.left_attack_anim > 0 ? Math.max( 0 , Math.min( 5, 5 - Math.round( this.left_attack_anim / 2 ) ) ) : 0;
+				ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, 48 + xx * 16, yy * 48, 16, 48, - 8, - 24, 16, 48 );
+				
+				if ( this.left_attack_anim > 11 )
+				{
+					ctx.blend_mode = THREE.AdditiveBlending;
+					ctx.globalAlpha = Math.max( 0, Math.min( 1 , this.left_attack_anim / 180 ) );
+
+					ctx.drawImageFilterCache( sdCouncilIncinerator.img_glow, -16, -16, 32, 32 );
+
+					ctx.blend_mode = THREE.NormalBlending;
+					ctx.globalAlpha = 1;
+				}
+				
+				ctx.restore();
+			}
+			// Right
+			if ( !sdWorld.draw_methods_output_ptr ) // Exclude this part from lost appearance
+			{
+				ctx.save();
+				//ctx.scale( 1, 1 );
+				ctx.translate( 10, 0 );
+				ctx.rotate( this.right_attack_an / 1000 );
+				xx = this.right_attack_anim > 0 ? Math.max( 0 , Math.min( 5, 5 - Math.round( this.right_attack_anim / 2 ) ) ) : 0;
+				ctx.drawImageFilterCache( sdCouncilIncinerator.img_incinerator, 48 + xx * 16, yy * 48, 16, 48, - 8, - 24, 16, 48 );
+				
+				if ( this.right_attack_anim > 11 )
+				{
+					ctx.blend_mode = THREE.AdditiveBlending;
+					ctx.globalAlpha = Math.max( 0, Math.min( 1 , this.right_attack_anim / 180 ) );
+
+					ctx.drawImageFilterCache( sdCouncilIncinerator.img_glow, -16, -16, 32, 32 );
+
+					ctx.blend_mode = THREE.NormalBlending;
+					ctx.globalAlpha = 1;
+				}
+				
+				ctx.restore();
+			}
+		}
 
 		
 		
@@ -1111,15 +1221,17 @@ class sdCouncilIncinerator extends sdEntity
 	}*/
 	onRemove() // Class-specific, if needed
 	{
+		if ( this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		sdCouncilIncinerator.incinerator_counter--;
 		
 		if ( this._broken )
 		{
 			sdWorld.BasicEntityBreakEffect( this, 25, 3, 0.75, 0.75 );
 			//sdSound.PlaySound({ name:'crystal', x:this.x, y:this.y, volume:1 });
+			let matter_count = this.type === sdCouncilIncinerator.TYPE_PLASMA ? 1280 : 5120;
 			sdWorld.DropShards( this.x, this.y, 0, 0, 
 				Math.floor( Math.max( 0, 40 / sdWorld.crystal_shard_value * 0.5 ) ),
-				5120 / 40
+				matter_count / 40
 			);
 		}
 	}

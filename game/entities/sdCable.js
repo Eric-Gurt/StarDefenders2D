@@ -249,6 +249,33 @@ class sdCable extends sdEntity
 	//get spawn_align_x(){ return 8; };
 	//get spawn_align_y(){ return 8; };
 	
+	static AllowedCableInteraction( initiator = null, target_entity = null )
+	{
+		if ( !initiator || !target_entity )
+		return false;
+		
+		if ( target_entity._shielded )
+		{
+			// If target entity is protected by BSU, allow cable changes only by players subscribed to nodes connected to BSU.
+			let subbed_players = target_entity._shielded.GetSubscribedPlayers();
+			if ( subbed_players !== null ) // null is given when 0 com nodes exist
+			{
+				//console.log( subbed_players );
+				if ( subbed_players.indexOf( 'sdCharacter' ) !== -1 || subbed_players.indexOf( '*' ) !== -1 ) // Subbed all players/everything?
+				{
+					return true;
+				}
+				else
+				{
+					if ( subbed_players.indexOf( initiator ) === -1 )
+					return false;
+				}
+			}
+		}
+		
+		return true;
+	}
+	
 	Wakeup()
 	{
 		// Will cause cable to be removed if connected entities are removed or moved too far from each other
@@ -284,6 +311,12 @@ class sdCable extends sdEntity
                 bullet._owner.Say( 'Protected by the base shielding unit' );
             }
             else
+			if ( target_entity._shielded && !target_entity._shielded._is_being_removed && !sdCable.AllowedCableInteraction( bullet._owner, target_entity ) )
+            {
+                if ( is_player )
+                bullet._owner.Say( 'A communication node prevents me. Did I forget to subscribe to a communication node somewhere?' );
+            }
+			else
             if ( sdCable.one_cable_entities.indexOf( target_entity.GetClass() ) !== -1 && !( target_entity.is( sdTurret ) && target_entity.kind === sdTurret.KIND_AUTO_CABLE ) && sdCable.GetConnectedEntities( target_entity, sdCable.TYPE_ANY ).length > 0 )
             {
                 //bullet._owner.Say( ( target_entity.title || target_entity.GetClass() ) + ' has only one socket' );
@@ -1230,6 +1263,9 @@ class sdCable extends sdEntity
 						{
 							if ( this._shielded && !this._shielded._is_being_removed && this._shielded.protect_cables )
 							executer_character.Say( 'Protected by the base shielding unit... Really?' );
+							else
+							if ( this._shielded && !this._shielded._is_being_removed && !sdCable.AllowedCableInteraction( executer_character, this ) )
+							executer_character.Say( 'A communication node prevents me. Did I forget to subscribe to a communication node somewhere?' );
 							else
 							this.remove();
 						}

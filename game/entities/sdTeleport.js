@@ -207,7 +207,7 @@ class sdTeleport extends sdEntity
 		if ( !from_entity.is_static )
 		if ( from_entity.GetClass() !== 'sdEffect' )
 		if ( from_entity.GetClass() !== 'sdGun' || from_entity._held_by === null )
-		if ( this.DoesOverlapWith( from_entity ) ) // Prevent bug that causes overlapping 2 teleports to let player teleport twice as further and raid some bases
+		if ( this.DoesOverlapWith( from_entity ) && from_entity.IsTeleportable() ) // Prevent bug that causes overlapping 2 teleports to let player teleport twice as further and raid some bases
         //if ( from_entity.hitbox_x1 >= this.hitbox_x1 && from_entity.hitbox_x2 <= this.hitbox_x2 && from_entity.hitbox_y1 >= this.hitbox_y1 && from_entity.hitbox_y2 <= this.hitbox_y2 ) // Don't teleport entities that are larger than this
 		{
 			let com_near = this.GetComWiredCache();

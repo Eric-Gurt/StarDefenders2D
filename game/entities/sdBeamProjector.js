@@ -45,10 +45,10 @@ class sdBeamProjector extends sdEntity
 		
 		sdWorld.entity_classes[ this.name ] = this; // Register for object spawn
 	}
-	get hitbox_x1() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? -78 : this.type === sdBeamProjector.TYPE_PROJECTOR ? -29 : -7; }
-	get hitbox_x2() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 78 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 29 : 7; }
+	get hitbox_x1() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? -108 : this.type === sdBeamProjector.TYPE_PROJECTOR ? -29 : -7; }
+	get hitbox_x2() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 108 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 29 : 7; }
 	get hitbox_y1() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 0 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 0 : -8; }
-	get hitbox_y2() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 32 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 32 : 17; }
+	get hitbox_y2() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 31.5 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 31.5 : 17; }
 	
 	get hard_collision()
 	{ return true; }
@@ -74,6 +74,7 @@ class sdBeamProjector extends sdEntity
 
 			if ( this.hea <= 0 )
 			{
+				this.SpawnUnstableCores()
 				this.remove();
 			}
 			/*else
@@ -91,12 +92,12 @@ class sdBeamProjector extends sdEntity
 		
 		this.type = params.type || sdBeamProjector.TYPE_PROJECTOR;
 		
-		this.hmax = this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 108000 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 18000 : 3000;
-		// A lot of things are going on with the large beam projector compared to regular.
+		this.hmax = this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 180000 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 18000 : 3000;
+		// A lot of things are going on with the large beam projector compared to regular. It needs this HP amount.
 		this.hea = this.hmax;
 		this._regen_timeout = 30;
 		//this.has_anticrystal = false;
-		this._spawn_event_timer = 30;
+		this._spawn_event_timer = 150;
 		this._spawn_pylon_timer = 30 * 60 + ( 30 * Math.random() * 30 ); // 60-90 seconds for pylon to spawn
 		
 		this._last_event_entities = []; // Net ID's of Council structures that were spawned by the beam projector
@@ -105,7 +106,7 @@ class sdBeamProjector extends sdEntity
 		this._spawn_drones_timer = -1;
 		this._drone_count = 0; // How much drones left to spawn?
 		this._drones_to_spawn = 0; // Drones spawn in waves now.
-		this._notify_players_in = 150; // Notify players about the task
+		this._notify_players_in = 30; // Notify players about the task
 		
 		this.enabled = true; // Something will be able to disable it? Quite probably.
 		
@@ -126,6 +127,8 @@ class sdBeamProjector extends sdEntity
 		
 		//this.matter_max = 5500;
 		//this.matter = 100;
+		
+		this._spawned_cores = false; // Just in case
 		
 		this._ai_told_player = false; // Intro message from SD soldier to a player
 		
@@ -151,6 +154,160 @@ class sdBeamProjector extends sdEntity
 	{
 		sdSound.PlaySound({ name:'command_centre', x:this.x, y:this.y, volume:1 });
 	}*/
+	SpawnUnstableCores()
+	{
+		// Rewards partial progression of the beam projector task, but obviously completing it is more rewarding.
+		if ( this._spawned_cores )
+		return;
+	
+		this._spawned_cores = true;
+		let progress_mult = this.progress >= 100 ? 1 : Math.min( 0.65, this.progress ); // Core power scales with task progress, max 65% if failed
+		// Large beam projectors also have core count depending on progress too.
+		
+		{
+			// Only if progress is over 50% for small beam projector.
+			if ( this.type === sdBeamProjector.TYPE_PROJECTOR && this.progress >= 50 )
+			{
+				let pylon_mult = 1 + ( this.pylons === 3 ? 0.3 : this.pylons > 0 ? 0.15 : 0 ); // Pylons give up to 30% stronger unstable cores
+				
+				let x = this.x;
+				let y = this.y;
+				//let sx = this.sx;
+				//let sy = this.sy;
+								
+				//if ( this.progress >= 50 )
+				{
+					sdWorld.SendEffect({ 
+						x:this.x, 
+						y:this.y, 
+						radius:90, // 80 was too much?
+						damage_scale: 0.01, // 5 was too deadly on relatively far range
+						type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
+						owner:this,
+						color:'#000000',
+						no_smoke: true,
+						shrapnel: true
+					});
+					
+					setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
+						
+						let gun = new sdGun({ x:x, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
+
+						//gun.sx = sx;
+						//gun.sy = sy;
+						sdEntity.AddEntityToEntitiesArray( gun );
+
+						gun._max_dps = Math.min( gun._max_dps * pylon_mult * progress_mult, 450 ); // Increase core power
+					}, 500 );
+				}
+
+				if ( this.progress >= 100 )
+				{
+					let score;
+					score = new sdGun({ x:x, y:y, class:sdGun.CLASS_BUILDTOOL_UPG });
+					score.extra = 1;
+					sdEntity.AddEntityToEntitiesArray( score );
+				}
+				
+			}
+			if ( this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ) // Large projector spawns 3 unstable cores, which are 10% stronger than regular ones on average.
+			{
+				let mult = 1.3;
+								
+				let x = this.x;
+				let y = this.y;
+				//let sx = this.sx;
+				//let sy = this.sy;
+				if ( this.progress >= 25 )
+				{
+					sdWorld.SendEffect({ 
+						x:this.x, 
+						y:this.y, 
+						radius:90, // 80 was too much?
+						damage_scale: 0.01, // 5 was too deadly on relatively far range
+						type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
+						owner:this,
+						color:'#000000',
+						no_smoke: true,
+						shrapnel: true
+					});
+					
+					setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
+						
+						let gun = new sdGun({ x:x, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
+
+						//gun.sx = sx;
+						//gun.sy = sy;
+						sdEntity.AddEntityToEntitiesArray( gun );
+
+						gun._max_dps = Math.min( gun._max_dps * mult * progress_mult, 450 ); // Increase core power
+					}, 500 );
+				}
+
+				if ( this.progress >= 50 )
+				{
+					sdWorld.SendEffect({ 
+						x:this.x - 32, 
+						y:this.y, 
+						radius:90, // 80 was too much?
+						damage_scale: 0.01, // 5 was too deadly on relatively far range
+						type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
+						owner:this,
+						color:'#000000',
+						no_smoke: true,
+						shrapnel: true
+					});
+					
+					setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
+						
+						let gun = new sdGun({ x:x - 32, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
+
+						//gun.sx = sx;
+						//gun.sy = sy;
+						sdEntity.AddEntityToEntitiesArray( gun );
+
+						gun._max_dps = Math.min( gun._max_dps * mult * progress_mult, 450 ); // Increase core power
+					}, 500 );
+				}
+				if ( this.progress >= 75 )
+				{
+					sdWorld.SendEffect({ 
+						x:this.x + 32, 
+						y:this.y, 
+						radius:90, // 80 was too much?
+						damage_scale: 0.01, // 5 was too deadly on relatively far range
+						type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
+						owner:this,
+						color:'#000000',
+						no_smoke: true,
+						shrapnel: true
+					});
+					setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
+						
+						let gun = new sdGun({ x:x + 32, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
+
+						//gun.sx = sx;
+						//gun.sy = sy;
+						sdEntity.AddEntityToEntitiesArray( gun );
+
+						gun._max_dps = Math.min( gun._max_dps * mult * progress_mult, 450 ); // Increase core power
+					}, 500 );
+				}
+
+				if ( this.progress >= 100 )
+				{
+					let score;
+					score = new sdGun({ x:x, y:y, class:sdGun.CLASS_BUILDTOOL_UPG });
+					score.extra = 2;
+					sdEntity.AddEntityToEntitiesArray( score );
+				}
+			}
+		}
+	}
+	IsTeleportable()
+	{
+		return this.type !== sdBeamProjector.TYPE_LARGE_PROJECTOR;
+	}
 
 	get mass() { return this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 3000 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 300 : 65; } // Recommended to move with vehicles if blocked by something
 	/*MeasureMatterCost()
@@ -160,7 +317,18 @@ class sdBeamProjector extends sdEntity
 		return 2000;
 	}
 	*/
-	HasPlayersNearby(){
+	HookAttempt() // true for allow. this._current_target is sdBullet that is hook tracer
+	{
+		if ( !sdWorld.is_server )
+		return false;
+				
+		if ( this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR )
+		return false;
+	
+		return true;
+	}
+	HasPlayersNearby()
+	{
 		for ( let i = 0; i < sdWorld.sockets.length; i++ )
 		{
 			let character = sdWorld.sockets[ i ].character;
@@ -169,6 +337,46 @@ class sdBeamProjector extends sdEntity
 			return true;
 		}
 		return false;
+	}
+	TeleportDistantEntity( ent )
+	{
+		// Event spawned entities go too astray, it teleports them back on top of the objective
+		if ( !ent || ent._is_being_removed )
+		return;
+	
+		let x,y;
+		let tr = 100;
+		do
+		{
+			x = this.x + 1000 + ( 200 - ( tr * 2 ) ) - ( Math.random() * ( 2400 - ( tr * 4 ) ) ); // Potential spawn radius scales over attempts
+
+			if ( x < sdWorld.world_bounds.x1 + 32 ) // Prevent out of bound spawns
+			x = sdWorld.world_bounds.x1 + 64 + ( Math.random() * 192 );
+
+			if ( x > sdWorld.world_bounds.x2 - 32 ) // Prevent out of bound spawns
+			x = sdWorld.world_bounds.x2 - 64 - ( Math.random() * 192 );
+
+			y = this.y + 96 + ( 100 - tr ) - ( Math.random() * ( 292 - tr ) );
+			if ( y < sdWorld.world_bounds.y1 + 32 )
+			y = sdWorld.world_bounds.y1 + 32 + 192 - ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
+
+			if ( y > sdWorld.world_bounds.y2 - 32 )
+			y = sdWorld.world_bounds.y1 - 32 - 192 + ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
+
+			if ( ent.CanMoveWithoutOverlap( x, y, 1 ) )
+			if ( sdWorld.CheckLineOfSight( x, y, this.x, this.y, this, null, sdCom.com_vision_blocking_classes ) )
+			{
+				ent.x = x;
+				ent.y = y;
+				sdSound.PlaySound({ name:'teleport', x:ent.x, y:ent.y, volume:0.5 });
+				sdWorld.SendEffect({ x:ent.x, y:ent.y, type:sdEffect.TYPE_TELEPORT });
+				sdWorld.UpdateHashPosition( ent, false );
+				break;
+			}
+			
+			if ( tr <= 0 )
+			break;
+		} while( true );
 	}
 
 	DisallowedEntitiesOnTop(ents = [], x = this.x ){
@@ -303,6 +511,7 @@ class sdBeamProjector extends sdEntity
 					if ( this.progress > 85 ) // A little more drones on end
 					this._drone_count += 5;
 					
+					if ( this._spawn_drones_timer < 180 )
 					this._spawn_drones_timer = 30;
 					//if ( this._last_event_entities.length === 0 ) // Let's just spawn 1 event if 1 is still left
 					this._spawn_event_timer = 30 * 60 + Math.random() * 30 * 20; // Spawn next event in 60-80 seconds
@@ -385,70 +594,126 @@ class sdBeamProjector extends sdEntity
 				if ( this.HasPlayersNearby() ) // Only when players are near the projector
 				if ( !sdWeather.only_instance._chill )
 				{
-					let drone = new sdDrone({ x:0, y:0 , type: 18 });
-
-					sdEntity.AddEntityToEntitiesArray( drone );
-								
-					let x,y;
-					let tr = 100;
-					do
+					if ( this._drone_count > 15 && Math.random() < 0.035 ) // 3.5% chance to spawn a Council Liquidator if there's more than 15 left to spawn
 					{
+						let ent = new sdCouncilIncinerator({ x:0, y:0, type: sdCouncilIncinerator.TYPE_PLASMA });
+						sdEntity.AddEntityToEntitiesArray( ent );
+						let x,y;
+						let tr = 100;
+						do
 						{
-							x = this.x + 256 - ( Math.random() * 512 );
+							x = this.x + 96 + ( 100 - tr ) - ( Math.random() * ( 292 - tr ) ); // Potential spawn radius scales over attempts
 
 							if ( x < sdWorld.world_bounds.x1 + 32 ) // Prevent out of bound spawns
 							x = sdWorld.world_bounds.x1 + 64 + ( Math.random() * 192 );
 
 							if ( x > sdWorld.world_bounds.x2 - 32 ) // Prevent out of bound spawns
 							x = sdWorld.world_bounds.x2 - 64 - ( Math.random() * 192 );
-						}
 
-						y = this.y + 256 - ( Math.random() * ( 512 ) );
-						if ( y < sdWorld.world_bounds.y1 + 32 )
-						y = sdWorld.world_bounds.y1 + 32 + 192 - ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
+							y = this.y + 96 + ( 100 - tr ) - ( Math.random() * ( 292 - tr ) );
+							if ( y < sdWorld.world_bounds.y1 + 32 )
+							y = sdWorld.world_bounds.y1 + 32 + 192 - ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
 
-						if ( y > sdWorld.world_bounds.y2 - 32 )
-						y = sdWorld.world_bounds.y1 - 32 - 192 + ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
+							if ( y > sdWorld.world_bounds.y2 - 32 )
+							y = sdWorld.world_bounds.y1 - 32 - 192 + ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
 
-						if ( drone.CanMoveWithoutOverlap( x, y, 0 ) )
-						if ( sdWorld.CheckLineOfSight( x, y, this.x, this.y, drone, null, sdCom.com_vision_blocking_classes ) )
-						//if ( !mech_entity.CanMoveWithoutOverlap( x, y + 32, 0 ) )
-						//if ( sdWorld.last_hit_entity === null || ( sdWorld.last_hit_entity.GetClass() === 'sdBlock' && sdWorld.last_hit_entity.material === sdBlock.MATERIAL_GROUND ) )
-						{
-							drone.x = x;
-							drone.y = y;
-							
-							drone._look_x = x + 0.5 - Math.random();
-							drone._look_y = y + 0.5 - Math.random();
+							if ( ent.CanMoveWithoutOverlap( x, y, 1 ) )
+							if ( sdWorld.CheckLineOfSight( x, y, this.x, this.y, this, null, sdCom.com_vision_blocking_classes ) )
+							{
+								ent.x = x;
+								ent.y = y;
+								sdSound.PlaySound({ name:'council_teleport', x:ent.x, y:ent.y, volume:0.5 });
+								sdWorld.SendEffect({ x:ent.x, y:ent.y, type:sdEffect.TYPE_TELEPORT, filter:'hue-rotate(' + ~~( 170 ) + 'deg)' });
+								ent._follow_target = this;
+								sdWorld.UpdateHashPosition( ent, false );
+								
+								this._drone_count -= 15;
+								
+								this._drones_to_spawn = 0;
+								
+								this._spawn_drones_timer = 450; // 15 seconds before drones come back
+								//console.log('Liquidator spawned!');
+								break;
+							}
 
-							sdSound.PlaySound({ name:'council_teleport', x:drone.x, y:drone.y, volume:0.5 });
-							sdWorld.SendEffect({ x:drone.x, y:drone.y, type:sdEffect.TYPE_TELEPORT, filter:'hue-rotate(' + ~~( 170 ) + 'deg)' });
-
-							//if ( ( initiator._ai_team || -1 ) !== this._ai_team )
-							// Target the beam projector sometimes
-							if ( Math.random() < 0.35 )
-							drone.SetTarget( this );
+							tr--;
+							if ( tr < 0 )
+							{
+								ent.remove();
+								ent._broken = false;
+								//spawned_event = false;
+								break;
+							}
 						
-							drone._attack_timer = 10;
+						} while( true );
+					}
+					else				
+					{
+						let drone = new sdDrone({ x:0, y:0 , type: 18 });
 
-							sdWorld.UpdateHashPosition( drone, false );
-							
-							this._drone_count--;
-							
-							this._drones_to_spawn--;
-							//console.log('Drone spawned!');
-							break;
-						}
-
-
-						tr--;
-						if ( tr < 0 )
+						sdEntity.AddEntityToEntitiesArray( drone );
+									
+						let x,y;
+						let tr = 100;
+						do
 						{
-							drone.remove();
-							drone._broken = false;
-							break;
-						}
-					} while( true );
+							{
+								x = this.x + 256 - ( Math.random() * 512 );
+
+								if ( x < sdWorld.world_bounds.x1 + 32 ) // Prevent out of bound spawns
+								x = sdWorld.world_bounds.x1 + 64 + ( Math.random() * 192 );
+
+								if ( x > sdWorld.world_bounds.x2 - 32 ) // Prevent out of bound spawns
+								x = sdWorld.world_bounds.x2 - 64 - ( Math.random() * 192 );
+							}
+
+							y = this.y + 256 - ( Math.random() * ( 512 ) );
+							if ( y < sdWorld.world_bounds.y1 + 32 )
+							y = sdWorld.world_bounds.y1 + 32 + 192 - ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
+
+							if ( y > sdWorld.world_bounds.y2 - 32 )
+							y = sdWorld.world_bounds.y1 - 32 - 192 + ( Math.random() * ( 192 ) ); // Prevent out of bound spawns
+
+							if ( drone.CanMoveWithoutOverlap( x, y, 0 ) )
+							if ( sdWorld.CheckLineOfSight( x, y, this.x, this.y, drone, null, sdCom.com_vision_blocking_classes ) )
+							//if ( !mech_entity.CanMoveWithoutOverlap( x, y + 32, 0 ) )
+							//if ( sdWorld.last_hit_entity === null || ( sdWorld.last_hit_entity.GetClass() === 'sdBlock' && sdWorld.last_hit_entity.material === sdBlock.MATERIAL_GROUND ) )
+							{
+								drone.x = x;
+								drone.y = y;
+								
+								drone._look_x = x + 0.5 - Math.random();
+								drone._look_y = y + 0.5 - Math.random();
+
+								sdSound.PlaySound({ name:'council_teleport', x:drone.x, y:drone.y, volume:0.5 });
+								sdWorld.SendEffect({ x:drone.x, y:drone.y, type:sdEffect.TYPE_TELEPORT, filter:'hue-rotate(' + ~~( 170 ) + 'deg)' });
+
+								//if ( ( initiator._ai_team || -1 ) !== this._ai_team )
+								// Target the beam projector sometimes
+								if ( Math.random() < 0.35 )
+								drone.SetTarget( this );
+							
+								drone._attack_timer = 10;
+
+								sdWorld.UpdateHashPosition( drone, false );
+								
+								this._drone_count--;
+								
+								this._drones_to_spawn--;
+								//console.log('Drone spawned!');
+								break;
+							}
+
+
+							tr--;
+							if ( tr < 0 )
+							{
+								drone.remove();
+								drone._broken = false;
+								break;
+							}
+						} while( true );
+					}
 				}
 			}
 		}
@@ -459,7 +724,6 @@ class sdBeamProjector extends sdEntity
 			else // Spawn drones
 			{
 				this._drones_to_spawn = 2;
-				// Doubt the drones will ever reach this count, but just in case of further changes. 
 				if ( this._drone_count < 55 )
 				this._spawn_drones_timer = 200 + ( Math.random() * 60 );
 				else
@@ -491,124 +755,7 @@ class sdBeamProjector extends sdEntity
 
 		if ( this.progress >= 100.1 ) // Remove it after players recieved their rewards
 		{
-			if ( this.type === sdBeamProjector.TYPE_PROJECTOR )
-			{
-				sdWorld.SendEffect({ 
-					x:this.x, 
-					y:this.y, 
-					radius:90, // 80 was too much?
-					damage_scale: 0.01, // 5 was too deadly on relatively far range
-					type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
-					owner:this,
-					color:'#000000',
-					no_smoke: true,
-					shrapnel: true
-				});
-
-				let x = this.x;
-				let y = this.y;
-				//let sx = this.sx;
-				//let sy = this.sy;
-
-				let pylon_mult = 1 + ( this.pylons === 3 ? 0.3 : this.pylons > 0 ? 0.15 : 0 ); // Pylons give up to 30% stronger unstable cores
-				setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
-					let gun;
-					gun = new sdGun({ x:x, y:y, class:sdGun.CLASS_BUILDTOOL_UPG });
-					gun.extra = 1;
-
-					//gun.sx = sx;
-					//gun.sy = sy;
-					sdEntity.AddEntityToEntitiesArray( gun );
-					
-					gun = new sdGun({ x:x, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
-
-					//gun.sx = sx;
-					//gun.sy = sy;
-					sdEntity.AddEntityToEntitiesArray( gun );
-
-					gun._max_dps = Math.min( gun._max_dps * pylon_mult, 450 ); // Increase core power if pylons were used
-				}, 500 );
-			}
-			if ( this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ) // Large projector spawns 3 unstable cores, which are 10% stronger than regular ones on average.
-			{
-				sdWorld.SendEffect({ 
-					x:this.x, 
-					y:this.y, 
-					radius:90, // 80 was too much?
-					damage_scale: 0.01, // 5 was too deadly on relatively far range
-					type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
-					owner:this,
-					color:'#000000',
-					no_smoke: true,
-					shrapnel: true
-				});
-
-				sdWorld.SendEffect({ 
-					x:this.x - 32, 
-					y:this.y, 
-					radius:90, // 80 was too much?
-					damage_scale: 0.01, // 5 was too deadly on relatively far range
-					type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
-					owner:this,
-					color:'#000000',
-					no_smoke: true,
-					shrapnel: true
-				});
-				
-				sdWorld.SendEffect({ 
-					x:this.x + 32, 
-					y:this.y, 
-					radius:90, // 80 was too much?
-					damage_scale: 0.01, // 5 was too deadly on relatively far range
-					type:sdEffect.TYPE_EXPLOSION_NON_ADDITIVE, 
-					owner:this,
-					color:'#000000',
-					no_smoke: true,
-					shrapnel: true
-				});
-				
-				let x = this.x;
-				let y = this.y;
-				//let sx = this.sx;
-				//let sy = this.sy;
-
-				let score;
-				score = new sdGun({ x:x, y:y, class:sdGun.CLASS_BUILDTOOL_UPG });
-				score.extra = 2;
-				sdEntity.AddEntityToEntitiesArray( score );
-						
-				let mult = 1.3;
-				setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
-						
-						let gun = new sdGun({ x:x - 32, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
-
-						//gun.sx = sx;
-						//gun.sy = sy;
-						sdEntity.AddEntityToEntitiesArray( gun );
-
-						gun._max_dps = Math.min( gun._max_dps * mult, 450 ); // Increase core power
-					}, 500 );
-				setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
-						
-						let gun = new sdGun({ x:x, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
-
-						//gun.sx = sx;
-						//gun.sy = sy;
-						sdEntity.AddEntityToEntitiesArray( gun );
-
-						gun._max_dps = Math.min( gun._max_dps * mult, 450 ); // Increase core power
-					}, 500 );
-				setTimeout(()=>{ // Hacky, without this gun does not appear to be pickable or interactable...
-						
-						let gun = new sdGun({ x:x + 32, y:y, class:sdGun.CLASS_UNSTABLE_CORE });
-
-						//gun.sx = sx;
-						//gun.sy = sy;
-						sdEntity.AddEntityToEntitiesArray( gun );
-
-						gun._max_dps = Math.min( gun._max_dps * mult, 450 ); // Increase core power
-					}, 500 );
-			}
+			this.SpawnUnstableCores();
 			this.remove();
 		}
 		if ( this._spawn_pylon_timer > 0 )
@@ -653,7 +800,7 @@ class sdBeamProjector extends sdEntity
 							{
 								ent.x = x;
 								ent.y = y;
-								ent._last_event_entities.push( this );
+								ent._last_event_entities.push( this._net_id );
 								sdSound.PlaySound({ name:'teleport', x:ent.x, y:ent.y, volume:0.5 });
 								sdWorld.SendEffect({ x:ent.x, y:ent.y, type:sdEffect.TYPE_TELEPORT });
 								sdWorld.UpdateHashPosition( ent, false );
@@ -678,6 +825,15 @@ class sdBeamProjector extends sdEntity
 		this._spawn_event_timer -= GSPEED * ( this.pylons === 3 ? 2 : this.pylons > 0 ? 1.5 : this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 2 : 1 ); // Faster "events" when pylons are attached, or big beam projector is in question
 		else
 		{
+			// Teleport distant event entities to be nearby
+			for ( let i = 0; i < this._last_event_entities.length; i++ )
+			{
+				let ent_to_tele = sdEntity.entities_by_net_id_cache_map.get( this._last_event_entities[ i ] );
+				if ( !ent_to_tele.is( sdCouncilNullifier ) && sdWorld.Dist2D( this.x, this.y, ent_to_tele.x, ent_to_tele.y ) > 600 )
+				this.TeleportDistantEntity( ent_to_tele );
+			}
+			
+			
 			this._spawn_event_timer = 30 * 60 * 8 + ( Math.random() * 30 * 60 * 4 ); // 8-12 minutes per event
 			let event_type = Math.floor( Math.random() * 4 ); // Declared here in case of nullifier scenario
 			let ents = 0;
@@ -942,7 +1098,7 @@ class sdBeamProjector extends sdEntity
 			else
 			{
 				this._regen_timeout = 20;
-				let ents_on_top = sdWorld.GetAnythingNear( this.x, this.y - 96, 96 );
+				let ents_on_top = sdWorld.GetAnythingNear( this.x, this.y - 128, 128 );
 				{
 					let mult = 1;
 					//if ( sdWorld.CheckLineOfSight( this.x, this.y - 16, this.x, sdWorld.world_bounds.y1, this, sdCom.com_visibility_ignored_classes, null ) || sdWorld.last_hit_entity === null )
@@ -987,36 +1143,18 @@ class sdBeamProjector extends sdEntity
 					}
 					if ( this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR )
 					{
-						if ( sdWeather.only_instance.TraceDamagePossibleHere( this.x - 1, this.y - 16 ) && !this.DisallowedEntitiesOnTop( ents_on_top, this.x - 1 ) ) // Ensure no entities are blocking the beam
+						let x_offset = -84;
+						for ( let i = 0; i < 9; i++ )
 						{
-							sdWorld.SendEffect({ x:this.x - 1, y:this.y - 27, x2:this.x, y2:sdWorld.world_bounds.y1, type:sdEffect.TYPE_BEAM, color:'#333333' });
+							if ( sdWeather.only_instance.TraceDamagePossibleHere( this.x + x_offset, this.y - 16 ) && !this.DisallowedEntitiesOnTop( ents_on_top, this.x + x_offset ) ) // Ensure no entities are blocking the beam
+							sdWorld.SendEffect({ x:this.x + x_offset, y:this.y - 27, x2:this.x + x_offset, y2:sdWorld.world_bounds.y1, type:sdEffect.TYPE_BEAM, color:'#333333' });
+							else
+							mult -= 0.11;
+						
+							x_offset += 21;
 						}
-						else
-						mult-= 0.2;
-						if ( sdWeather.only_instance.TraceDamagePossibleHere( this.x + 20, this.y - 16 ) && !this.DisallowedEntitiesOnTop( ents_on_top, this.x + 20 ) ) // Ensure no entities are blocking the beam
-						{
-							sdWorld.SendEffect({ x:this.x + 20, y:this.y - 27, x2:this.x, y2:sdWorld.world_bounds.y1, type:sdEffect.TYPE_BEAM, color:'#333333' });
-						}
-						else
-						mult-= 0.2;
-						if ( sdWeather.only_instance.TraceDamagePossibleHere( this.x + 41, this.y - 16 ) && !this.DisallowedEntitiesOnTop( ents_on_top, this.x + 41 ) ) // Ensure no entities are blocking the beam
-						{
-							sdWorld.SendEffect({ x:this.x + 41, y:this.y - 27, x2:this.x, y2:sdWorld.world_bounds.y1, type:sdEffect.TYPE_BEAM, color:'#333333' });
-						}
-						else
-						mult-= 0.2;
-						if ( sdWeather.only_instance.TraceDamagePossibleHere( this.x - 22, this.y - 16 ) && !this.DisallowedEntitiesOnTop( ents_on_top, this.x - 22 ) ) // Ensure no entities are blocking the beam
-						{
-							sdWorld.SendEffect({ x:this.x - 22, y:this.y - 27, x2:this.x, y2:sdWorld.world_bounds.y1, type:sdEffect.TYPE_BEAM, color:'#333333' });
-						}
-						else
-						mult-= 0.2;
-						if ( sdWeather.only_instance.TraceDamagePossibleHere( this.x - 43, this.y - 16 ) && !this.DisallowedEntitiesOnTop( ents_on_top, this.x - 43 ) ) // Ensure no entities are blocking the beam
-						{
-							sdWorld.SendEffect({ x:this.x - 43, y:this.y - 27, x2:this.x, y2:sdWorld.world_bounds.y1, type:sdEffect.TYPE_BEAM, color:'#333333' });
-						}
-						else
-						mult-= 0.2;
+						if ( mult < 0.1 ) // All 9 beams are closed off?
+						mult = 0; // No progress
 					}
 					if ( this.hea < this.hmax )
 					this.hea = Math.min( this.hmax, this.hea + ( 2 * mult ) ); // About 6 HP per second, since it regenerates only when beams are sent
@@ -1166,20 +1304,20 @@ class sdBeamProjector extends sdEntity
 		else
 		{
 			if ( sdShop.isDrawing === true )
-			ctx.drawImageFilterCache( sdBeamProjector.img_large_bp, xx * 160, 0, 160, 64, -40, 0, 80, 32 );
+			ctx.drawImageFilterCache( sdBeamProjector.img_large_bp, xx * 224, 0, 228, 64, -42, 0, 84, 24 );
 			else
 			{
-				ctx.drawImageFilterCache( sdBeamProjector.img_large_bp, xx * 160, 0, 160,64, -80, -32, 160, 64 );
+				ctx.drawImageFilterCache( sdBeamProjector.img_large_bp, xx * 224, 0, 224,64, -112, -32, 224, 64 );
 				
 				ctx.globalAlpha = 1;
 				ctx.filter = sdWorld.GetCrystalHue( sdCrystal.anticrystal_value );
 				let y_offset = -46;
-				
-				ctx.drawImageFilterCache( sdBeamProjector.img_crystal, 25, y_offset, 32, 32 );
-				ctx.drawImageFilterCache( sdBeamProjector.img_crystal, 4, y_offset, 32, 32 );
-				ctx.drawImageFilterCache( sdBeamProjector.img_crystal, -17, y_offset, 32, 32 );
-				ctx.drawImageFilterCache( sdBeamProjector.img_crystal, -38, y_offset, 32, 32 );
-				ctx.drawImageFilterCache( sdBeamProjector.img_crystal, -59, y_offset, 32, 32 );
+				let x_offset = -100;
+				for ( let i = 0; i < 9; i++ )
+				{
+					ctx.drawImageFilterCache( sdBeamProjector.img_crystal, x_offset, y_offset, 32, 32 );
+					x_offset += 21;
+				}
 			}
 		}
 		ctx.globalAlpha = 1;
