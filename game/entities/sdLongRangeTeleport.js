@@ -1403,7 +1403,7 @@ class sdLongRangeTeleport extends sdEntity
                                 claim_cost = 3;
 							
 								if ( command_name === 'CLAIM_REWARD_DMBP' )
-								claim_cost = 10;
+								claim_cost = 15;
 								
 								if ( this.delay === 0 && executer_character._task_reward_counter >= claim_cost )
 								{
@@ -2081,7 +2081,7 @@ class sdLongRangeTeleport extends sdEntity
 							}
 							if ( this._current_category_stack[ 1 ] === 'cc_disks' ) // Selected " Claim rewards ( command centre disks ) "?
 							{
-								this.AddContextOption( 'Claim CC disk - Dark matter beam projector ( 10 reward cost )', 'CLAIM_REWARD_DMBP', [] );
+								this.AddContextOption( 'Claim CC disk - Dark matter beam projector ( 15 reward cost )', 'CLAIM_REWARD_DMBP', [] );
 							}
 						}
 

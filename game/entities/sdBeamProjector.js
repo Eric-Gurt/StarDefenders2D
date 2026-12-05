@@ -92,8 +92,8 @@ class sdBeamProjector extends sdEntity
 		
 		this.type = params.type || sdBeamProjector.TYPE_PROJECTOR;
 		
-		this.hmax = this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 180000 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 18000 : 3000;
-		// A lot of things are going on with the large beam projector compared to regular. It needs this HP amount.
+		this.hmax = this.type === sdBeamProjector.TYPE_LARGE_PROJECTOR ? 162000 : this.type === sdBeamProjector.TYPE_PROJECTOR ? 18000 : 3000;
+		// A lot of things are going on with the large beam projector compared to regular.
 		this.hea = this.hmax;
 		this._regen_timeout = 30;
 		//this.has_anticrystal = false;
