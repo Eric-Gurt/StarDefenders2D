@@ -77,6 +77,11 @@ class sdServerConfigShort
 	
 	// static allow_leaderboard_hiding = true; // Default: true. If disabled, it disallows players to hide from leaderboard rankings.
 
+		// static public_server_stats_api = false; // Default: false. Set true to publish GET /api/public/server-stats without authentication. The response intentionally contains only configured server name, aggregate population/combat counts, opted-in online leaderboard names/scores, anonymous matter-BSU information, and restart/world-age data. “Biggest BSU” means the enabled blue/damage-percentage BSU with the most stored matter; green crystal and red score-timed BSUs are excluded because their reserves are not matter. It never includes IPs, account identifiers, coordinates, inventories, chat, private storage, or base ownership.
+		// static public_server_stats_name = 'My Community Server'; // Optional public display name, maximum 80 characters. The endpoint does not return the request Host header: monitors already know the URL they requested, and Host can be forged.
+		// static public_server_stats_leaderboard_limit = 10; // Optional 1-10 cap for the online leaderboard. Only players whose existing “Appear on leaderboard” preference is enabled are listed.
+		// static public_server_stats_world_started_at = '2026-12-12T00:00:00.000Z'; // Optional immutable UTC timestamp for this world/reset. Required for a durable world-age value on existing worlds; omitted means a fresh world begins when this API is first enabled.
+
 	// static backgroundColor = ''; // Default: '' (game default background). USED BY THE CLIENT (index.js) even though it is not active above. Set a CSS color string, e.g. '#000000' or 'rgb(10,10,25)', to tint the page background behind the game canvas. Cosmetic only.
 
 	// static port = undefined; // Advanced (see sdServerConfigFull). Default: undefined -> auto-assigned to 3000 + world_slot. Uncomment and set a fixed number to pin the port.
