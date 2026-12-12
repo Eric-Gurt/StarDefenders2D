@@ -77,6 +77,8 @@ class sdServerConfigShort
 	
 	// static allow_leaderboard_hiding = true; // Default: true. If disabled, it disallows players to hide from leaderboard rankings.
 
+	// static player_chat_log = false; // Default: false. Set true to write player JOIN, LEAVE, and non-command CHAT messages to local player_chat_logs[/slot] files. Each file is capped at 10 MiB and its filename includes the UTC date/time. Logs contain player-created text: protect them like moderation records and do not serve them publicly.
+
 	// static backgroundColor = ''; // Default: '' (game default background). USED BY THE CLIENT (index.js) even though it is not active above. Set a CSS color string, e.g. '#000000' or 'rgb(10,10,25)', to tint the page background behind the game canvas. Cosmetic only.
 
 	// static port = undefined; // Advanced (see sdServerConfigFull). Default: undefined -> auto-assigned to 3000 + world_slot. Uncomment and set a fixed number to pin the port.

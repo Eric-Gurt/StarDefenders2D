@@ -315,6 +315,7 @@ import sdDictionaryWords from './game/server/sdDictionaryWords.js';
 import sdDatabase from './game/server/sdDatabase.js';
 import sdMemoryLeakSeeker from './game/server/sdMemoryLeakSeeker.js';
 import sdByteShifter from './game/server/sdByteShifter.js';
+import sdPlayerChatLog from './game/server/sdPlayerChatLog.js';
 import { sdServerConfigShort, sdServerConfigFull } from './game/server/sdServerConfig.js';
 
 globalThis.sdByteShifter = sdByteShifter;
@@ -816,6 +817,15 @@ if ( sdEntity.global_entities.length === 0 )
 
 if ( sdWorld.server_config.onAfterSnapshotLoad )
 sdWorld.server_config.onAfterSnapshotLoad();
+
+const player_chat_log = sdWorld.server_config.player_chat_log ? new sdPlayerChatLog() : null;
+sdWorld.player_chat_log = player_chat_log;
+
+if ( player_chat_log )
+{
+	process.on( 'SIGTERM', () => player_chat_log.FlushSync() );
+	process.on( 'SIGINT', () => player_chat_log.FlushSync() );
+}
 
 sdDeepSleep.init();
 
@@ -1823,7 +1833,10 @@ io.on( 'connection', ( socket )=>
 			{
 				if ( sdWorld.server_config.onDisconnect )
 				sdWorld.server_config.onDisconnect( socket.character, 'manual' );
-			
+
+				if ( player_chat_log )
+				player_chat_log.Leave( socket.character, 'manual' );
+
 				if ( !socket.character._is_being_removed )
 				{
 					if ( socket.character.title.indexOf( 'Disconnected ' ) !== 0 )
@@ -2130,7 +2143,10 @@ io.on( 'connection', ( socket )=>
 			if ( sdWorld.server_config.onReconnect )
 			sdWorld.server_config.onReconnect( character_entity, player_settings );
 		}
-		
+
+		if ( player_chat_log )
+		player_chat_log.Join( character_entity );
+
 		//trace( 'connecting even triggering test for ' + player_settings.hero_name, character_entity._list_online, player_settings );
 		
 		if ( character_entity._list_online && character_entity.GetClass() !== 'sdPlayerSpectator' )
@@ -2207,6 +2223,10 @@ io.on( 'connection', ( socket )=>
 			};
 			
 			menu_chat_messages.push( obj );
+
+			if ( player_chat_log && !obj.text_censored )
+			player_chat_log.MenuChat( v );
+
 			if ( menu_chat_messages.length > 100 )
 			menu_chat_messages.shift();
 			
@@ -2550,7 +2570,7 @@ io.on( 'connection', ( socket )=>
 				socket.emit( 'censored_chat', [ ( sdWorld.server_config.censorship_mute_duration !== undefined ? sdWorld.server_config.censorship_mute_duration : 5000 ) ] );
 			}
 			else*/
-			socket.character.Say( t, false, false, false, false, false );
+			socket.character.Say( t, false, false, false, false, false, true );
 		}
 	});
     socket.on('TYPING', ( t ) => {
@@ -3226,6 +3246,9 @@ io.on( 'connection', ( socket )=>
 		{
 			if ( sdWorld.server_config.onDisconnect )
 			sdWorld.server_config.onDisconnect( socket.character, 'disconnected' );
+
+			if ( player_chat_log )
+			player_chat_log.Leave( socket.character, 'disconnected' );
 			
 			if ( socket.character.title.indexOf( 'Disconnected ' ) !== 0 )
 			socket.character.title = 'Disconnected ' + socket.character.title;

@@ -8335,7 +8335,7 @@ class sdCharacter extends sdEntity
 		}
 	}
 	
-	Say( t, to_self=true, force_client_side=false, ignore_rate_limit=false, simulate_sound=false, translate=true )
+	Say( t, to_self=true, force_client_side=false, ignore_rate_limit=false, simulate_sound=false, translate=true, log_player_chat=false )
 	{
 		if ( to_self )
 		{
@@ -8395,7 +8395,13 @@ class sdCharacter extends sdEntity
 				else
 				{
 					if ( !params.text_censored )
-					sdMimic.RegisterTalkIfNear( this, this._voice, t );
+					{
+						if ( log_player_chat )
+						if ( sdWorld.player_chat_log )
+						sdWorld.player_chat_log.Chat( this, t );
+
+						sdMimic.RegisterTalkIfNear( this, this._voice, t );
+					}
 				
 					if ( this._my_hash )
 					if ( !simulate_sound )
