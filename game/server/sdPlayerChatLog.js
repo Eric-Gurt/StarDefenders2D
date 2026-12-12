@@ -147,9 +147,9 @@ class sdPlayerChatLog
 
 		this.Write( 'CHAT', character.title, message );
 	}
-	MenuChat( message )
+	MenuChat( menu_chat_uid, message )
 	{
-		this.Write( 'MENU_CHAT', 'Menu', message );
+		this.Write( 'MENU_CHAT', 'Menu #' + menu_chat_uid, message );
 	}
 }
 

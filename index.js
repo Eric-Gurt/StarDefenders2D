@@ -2225,7 +2225,7 @@ io.on( 'connection', ( socket )=>
 			menu_chat_messages.push( obj );
 
 			if ( player_chat_log && !obj.text_censored )
-			player_chat_log.MenuChat( v );
+			player_chat_log.MenuChat( socket.menu_chat_uid, v );
 
 			if ( menu_chat_messages.length > 100 )
 			menu_chat_messages.shift();
