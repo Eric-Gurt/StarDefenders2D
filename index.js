@@ -4,6 +4,7 @@
 let port0 = 3000;
 let CloudFlareSupport = false;
 let path_for_online_count_save = null;
+const public_server_stats_started_at = Date.now();
 
 /*
 
@@ -315,6 +316,7 @@ import sdDictionaryWords from './game/server/sdDictionaryWords.js';
 import sdDatabase from './game/server/sdDatabase.js';
 import sdMemoryLeakSeeker from './game/server/sdMemoryLeakSeeker.js';
 import sdByteShifter from './game/server/sdByteShifter.js';
+import sdPublicServerStats from './game/server/sdPublicServerStats.js';
 import { sdServerConfigShort, sdServerConfigFull } from './game/server/sdServerConfig.js';
 
 globalThis.sdByteShifter = sdByteShifter;
@@ -814,8 +816,25 @@ if ( sdEntity.global_entities.length === 0 )
 	sdEntity.AddEntityToEntitiesArray( new sdWeather({}) );
 }
 
+const public_server_stats_snapshot_existed = fs.existsSync( sdWorld.snapshot_path_const );
+
 if ( sdWorld.server_config.onAfterSnapshotLoad )
 sdWorld.server_config.onAfterSnapshotLoad();
+let public_server_stats = null;
+if ( sdWorld.server_config.public_server_stats_api )
+{
+	public_server_stats = new sdPublicServerStats({
+		server_started_at: public_server_stats_started_at,
+		snapshot_existed: public_server_stats_snapshot_existed
+	});
+
+	let previous_on_kill = sdWorld.server_config.onKill;
+	sdWorld.server_config.onKill = ( target, initiator ) =>
+	{
+		previous_on_kill.call( sdWorld.server_config, target, initiator );
+		public_server_stats.RecordKill( target, initiator );
+	};
+}
 
 sdDeepSleep.init();
 
@@ -1088,7 +1107,19 @@ let busy_tot = 0;
 	//app.get('/*fullPath', cb );
 	//app.get('/*', ); No longer supported in Node v22
 	
-	app.get('/{*fullPath}', cb );
+	app.get( '/api/public/server-stats', ( req, res ) =>
+		{
+			if ( !public_server_stats )
+			return res.status( 404 ).end();
+
+			res.set({
+				'Cache-Control': 'public, max-age=5',
+				'Access-Control-Allow-Origin': '*'
+			});
+			res.json( public_server_stats.GetResponse() );
+		});
+
+		app.get('/{*fullPath}', cb );
 	
 	//trace( 'app.get callback set' );
 }
