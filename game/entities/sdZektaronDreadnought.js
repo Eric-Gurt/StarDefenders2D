@@ -658,7 +658,9 @@ class sdZektaronDreadnought extends sdEntity
 
 							if ( !sdWorld.CheckLineOfSight( this.x, this.y, closest.x, closest.y, this, sdCom.com_visibility_ignored_classes, null ) )
 							{
-								for ( let ideas = Math.max( 5, 40 / sdZektaronDreadnought.dreadnought_counter ); ideas > 0; ideas-- )
+								let counter = sdZektaronDreadnought.dreadnought_counter;
+								counter = Math.max( 1, counter ); // Prevent division by 0
+								for ( let ideas = Math.max( 5, 40 / counter ); ideas > 0; ideas-- )
 								{
 									var a1 = Math.random() * Math.PI * 2;
 									var r1 = Math.random() * 200;
@@ -1084,9 +1086,13 @@ class sdZektaronDreadnought extends sdEntity
 	{
 		//this._last_stand_on = from_entity;
 	}*/
-	onRemove() // Class-specific, if needed
+	onRemoveAsFakeEntity()
 	{
 		sdZektaronDreadnought.dreadnought_counter--;
+	}
+	onRemove() // Class-specific, if needed
+	{
+		this.onRemoveAsFakeEntity();
 		
 		if ( this._broken )
 		{

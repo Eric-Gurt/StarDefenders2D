@@ -584,7 +584,9 @@ class sdEnemyMech extends sdEntity
 
 							if ( !sdWorld.CheckLineOfSight( this.x, this.y, closest.x, closest.y, this, sdCom.com_visibility_ignored_classes, null ) )
 							{
-								for ( let ideas = Math.max( 5, 40 / sdEnemyMech.mechs_counter ); ideas > 0; ideas-- )
+								let counter = sdEnemyMech.mechs.length;
+								counter = Math.max( 1, counter ); // Prevent division by 0
+								for ( let ideas = Math.max( 5, 40 / counter ); ideas > 0; ideas-- )
 								{
 									var a1 = Math.random() * Math.PI * 2;
 									var r1 = Math.random() * 200;

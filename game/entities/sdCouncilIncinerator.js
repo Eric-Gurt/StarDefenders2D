@@ -32,6 +32,7 @@ class sdCouncilIncinerator extends sdEntity
 		sdWorld.ReplaceColorInSDFilter_v2( sdCouncilIncinerator.attack_indicator_filter, '#ffffff', '#ffff00' );
 		
 		sdCouncilIncinerator.incinerator_counter = 0;
+		sdCouncilIncinerator.liquidator_counter = 0;
 		
 		sdCouncilIncinerator.death_duration = 30;
 		sdCouncilIncinerator.post_death_ttl = 120;
@@ -118,6 +119,9 @@ class sdCouncilIncinerator extends sdEntity
 		
 		if ( this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		sdCouncilIncinerator.incinerator_counter++;
+	
+		if ( this.type === sdCouncilIncinerator.TYPE_PLASMA )
+		sdCouncilIncinerator.liquidator_counter++;
 		
 		
 		this._last_seen_player = 0;
@@ -735,7 +739,9 @@ class sdCouncilIncinerator extends sdEntity
 
 							if ( !sdWorld.CheckLineOfSight( this.x, this.y, closest.x, closest.y, this, sdCom.com_visibility_ignored_classes, null ) )
 							{
-								for ( let ideas = Math.max( 5, 40 / sdCouncilIncinerator.incinerator_counter ); ideas > 0; ideas-- )
+								let counter = this.type === sdCouncilIncinerator.TYPE_INCINERATOR ? sdCouncilIncinerator.incinerator_counter : this.type === sdCouncilIncinerator.TYPE_PLASMA ? sdCouncilIncinerator.liquidator_counter : 1;
+								counter = Math.max( 1, counter ); // Prevent division by 0
+								for ( let ideas = Math.max( 5, 40 / counter ); ideas > 0; ideas-- )
 								{
 									var a1 = Math.random() * Math.PI * 2;
 									var r1 = Math.random() * 200;
@@ -1219,10 +1225,20 @@ class sdCouncilIncinerator extends sdEntity
 	{
 		//this._last_stand_on = from_entity;
 	}*/
-	onRemove() // Class-specific, if needed
+	onRemoveAsFakeEntity()
 	{
 		if ( this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
 		sdCouncilIncinerator.incinerator_counter--;
+		
+		if ( this.type === sdCouncilIncinerator.TYPE_PLASMA )
+		sdCouncilIncinerator.liquidator_counter--;
+	}
+	onRemove() // Class-specific, if needed
+	{
+		//if ( this.type === sdCouncilIncinerator.TYPE_INCINERATOR )
+		//sdCouncilIncinerator.incinerator_counter--;
+		
+		this.onRemoveAsFakeEntity();
 		
 		if ( this._broken )
 		{
