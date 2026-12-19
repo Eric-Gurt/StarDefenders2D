@@ -276,8 +276,8 @@ export function PropagateSignal( source, v ) // source is whatever originated th
 
 			if ( typeof antigravity._toggle_source_current !== 'undefined' )
 			{
-				if ( antigravity._toggle_source_current && !antigravity._toggle_source_current._is_being_removed )
-				antigravity._toggle_source_current.SetActivated( false );
+                if ( antigravity._toggle_source_current && !antigravity._toggle_source_current._is_being_removed && antigravity._toggle_source_current.SetActivated )
+                antigravity._toggle_source_current.SetActivated( false );
 
 				antigravity._toggle_source_current = vv ? source : null;
 			}
